@@ -1,0 +1,222 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "stock-chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -848,
+        -336
+      ],
+      "id": "b0076594-c16e-4bb6-97ca-1b4992ed59b6",
+      "name": "Webhook",
+      "webhookId": "5fcb6078-4a9a-4dcf-a5be-da56650607f8"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  p.symbol, p.trading_date, p.close, p.volume,\n  i.sma_20, i.sma_50, i.macd, i.macd_signal,\n  i.macd_histogram, i.rsi_14\nFROM stock_prices AS p\nLEFT JOIN technical_indicators AS i\n  ON i.symbol = p.symbol AND i.trading_date = p.trading_date\nWHERE p.symbol = $1\nORDER BY p.trading_date DESC\nLIMIT 100;",
+        "options": {
+          "queryReplacement": "=={{ [$json.body.symbol || \"AAPL\"] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -624,
+        -336
+      ],
+      "id": "10ebac37-07a6-47ff-95d4-d206ea88eede",
+      "name": "Execute a SQL query"
+    },
+    {
+      "parameters": {
+        "jsCode": "const entrada = $(\"Webhook\").first().json.body ?? {};\nconst filas = $input.all().map(item => item.json);\n\nconst simbolo = String(entrada.symbol || \"AAPL\").toUpperCase();\nconst pregunta = String(entrada.question || \"\");\n\nconst contexto = filas.map(fila =>\n  `${fila.trading_date}: cierre=${fila.close}, volumen=${fila.volume}, ` +\n  `SMA20=${fila.sma_20}, SMA50=${fila.sma_50}, MACD=${fila.macd}, ` +\n  `señal=${fila.macd_signal}, histograma=${fila.macd_histogram}, RSI14=${fila.rsi_14}`\n).join(\"\\n\");\n\nreturn [{\n  json: {\n    symbol: simbolo,\n    question: pregunta,\n    context: contexto\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        -336
+      ],
+      "id": "dba5680a-8fac-460b-8612-906e4d6e254c",
+      "name": "Preparar contexto"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ollama:11434/api/chat",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "model",
+              "value": "qwen3.5:9b"
+            },
+            {
+              "name": "stream",
+              "value": "={{ false }}"
+            },
+            {
+              "name": "messages",
+              "value": "={{ [\n  {\n    role: \"system\",\n    content: \"Explicá los indicadores con claridad y basate solo en los datos recibidos. Si falta información, decilo. No recomiendes comprar ni vender.\"\n  },\n  {\n    role: \"user\",\n    content: `Símbolo: ${$json.symbol}\\nPregunta: ${$json.question}\\n\\nDatos recientes:\\n${$json.context}`\n  }\n] }}"
+            },
+            {
+              "name": "think",
+              "value": "={{ false }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -176,
+        -336
+      ],
+      "id": "fc6d6d4a-728e-43d8-badb-c15679ba90d4",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { answer: $json.message.content } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        48,
+        -336
+      ],
+      "id": "40c77222-eeee-466b-adb3-83af8d58da14",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "path": "stock-chart",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -848,
+        -112
+      ],
+      "id": "5f65d757-8a3f-44fb-93f8-ceeab12ce352",
+      "name": "Webhook1",
+      "webhookId": "3d84dd6f-6215-4ed8-b93b-643b18fda1f0"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  p.symbol, p.trading_date, p.close, p.volume,\n  i.sma_20, i.sma_50, i.macd, i.macd_signal,\n  i.macd_histogram, i.rsi_14\nFROM stock_prices AS p\nLEFT JOIN technical_indicators AS i\n  ON i.symbol = p.symbol AND i.trading_date = p.trading_date\nWHERE p.symbol = $1\nORDER BY p.trading_date DESC\nLIMIT 100;",
+        "options": {
+          "queryReplacement": "=={{ [$json.query.symbol || \"AAPL\"] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -624,
+        -112
+      ],
+      "id": "dcd49a36-0a3f-49d1-b3a4-e787aa9b3cf7",
+      "name": "Execute a SQL query1"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { data: $input.all().map(item => item.json) } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -400,
+        -112
+      ],
+      "id": "662ba438-6ba6-4182-92f1-81f90a6621a5",
+      "name": "Respond to Webhook1"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Preparar contexto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar contexto": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

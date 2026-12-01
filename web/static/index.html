@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Finanzas | Análisis técnico</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js" defer></script>
+  <script src="/static/app.js?v=4" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#">FINANZAS<span>LAB</span></a>
+    <div class="status"><i></i> Laboratorio local</div>
+  </header>
+  <main>
+    <section class="intro">
+      <p class="eyebrow">MERCADO · ANÁLISIS TÉCNICO</p>
+      <h1>Seguimiento de acciones</h1>
+      <p class="subtext">Precios e indicadores organizados por n8n y PostgreSQL.</p>
+    </section>
+    <section class="toolbar panel">
+      <label for="symbol">Símbolo</label>
+      <input id="symbol" value="AAPL" maxlength="12" aria-label="Símbolo bursátil">
+      <button id="load-chart" class="button secondary" type="button">Cargar gráfico</button>
+      <span id="data-status" class="muted">Esperando datos desde n8n</span>
+    </section>
+    <section class="chart-grid">
+      <article class="panel chart-panel">
+        <div class="panel-heading"><div><p class="eyebrow">PRECIO</p><h2>Cierre y medias móviles</h2></div><span class="tag">USD</span></div>
+        <div class="chart-wrap"><canvas id="price-chart" aria-label="Gráfico de precios"></canvas></div>
+      </article>
+      <article class="panel chart-panel">
+        <div class="panel-heading"><div><p class="eyebrow">VOLUMEN</p><h2>Volumen operado</h2></div></div>
+        <div class="chart-wrap"><canvas id="volume-chart" aria-label="Gráfico de volumen"></canvas></div>
+      </article>
+    </section>
+    <section class="panel chat-panel">
+      <div class="panel-heading"><div><p class="eyebrow">ASISTENTE</p><h2>Consultá el análisis</h2></div><span class="tag">n8n · qwen3.5:9b</span></div>
+      <div id="messages" class="messages"><div class="message assistant">Hola. Puedo explicar los precios e indicadores recientes de AAPL, MSFT y ORCL.</div></div></div>
+      <form id="chat-form" class="chat-form"><input id="question" placeholder="Ej.: ¿Cómo evolucionó el RSI de AAPL?" autocomplete="off"><button class="button primary" type="submit">Enviar <span>↗</span></button></form>
+      <p class="hint">El análisis informativo no constituye una recomendación de inversión.</p>
+    </section>
+  </main>
+  <footer>Panel local de análisis técnico <span>·</span> Datos y chat conectados mediante n8n</footer>
+</body>
+</html>
+
+
+
+

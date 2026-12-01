@@ -1,0 +1,287 @@
+{
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1424,
+        0
+      ],
+      "id": "49e7f8c3-328a-4c9d-b862-421ad48ba881",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://www.alphavantage.co/query",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpQueryAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "function",
+              "value": "TIME_SERIES_DAILY"
+            },
+            {
+              "name": "symbol",
+              "value": "={{ $json.symbol }}"
+            },
+            {
+              "name": "outputsize",
+              "value": "compact"
+            },
+            {
+              "name": "datatype",
+              "value": "json"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -496,
+        -16
+      ],
+      "id": "4a4b33ea-5df4-4735-8a76-18ece4d0034c",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.first().json;\nconst series = response[\"Time Series (Daily)\"];\n\nif (!series) {\n  const detail =\n    response.Note ||\n    response.Information ||\n    response[\"Error Message\"] ||\n    JSON.stringify(response);\n\n  throw new Error(`Alpha Vantage no devolvió precios: ${detail}`);\n}\n\nconst symbol = response[\"Meta Data\"]?.[\"2. Symbol\"] || \"AAPL\";\n\nreturn Object.entries(series).map(([date, values]) => ({\n  json: {\n    symbol,\n    trading_date: date,\n    open: Number(values[\"1. open\"]),\n    high: Number(values[\"2. high\"]),\n    low: Number(values[\"3. low\"]),\n    close: Number(values[\"4. close\"]),\n    volume: Number(values[\"5. volume\"]),\n  },\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -272,
+        -16
+      ],
+      "id": "896f7721-2b7f-4e23-a81a-4f1a0d976a14",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO stock_prices (\n  symbol, trading_date, open, high, low, close, volume, source, updated_at\n)\nVALUES (\n  $1, $2::date, $3, $4, $5, $6, $7, 'alpha_vantage', NOW()\n)\nON CONFLICT (symbol, trading_date)\nDO UPDATE SET\n  open = EXCLUDED.open,\n  high = EXCLUDED.high,\n  low = EXCLUDED.low,\n  close = EXCLUDED.close,\n  volume = EXCLUDED.volume,\n  source = EXCLUDED.source,\n  updated_at = NOW();",
+        "options": {
+          "queryReplacement": "=={{ [$json.symbol, $json.trading_date, $json.open, $json.high, $json.low, $json.close, $json.volume] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -48,
+        -16
+      ],
+      "id": "c544668f-eaee-454c-8da2-2701d1c92957",
+      "name": "Execute a SQL query"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT symbol, trading_date, close\nFROM stock_prices\nWHERE symbol = $1\nORDER BY trading_date DESC\nLIMIT 100;",
+        "options": {
+          "queryReplacement": "={{ [ $(\"Loop Over Items\").item.json.symbol ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        176,
+        -16
+      ],
+      "id": "c5a4771a-b851-4cbc-aaf5-946b60f74621",
+      "name": "Execute a SQL query1",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all()\n  .map(item => item.json)\n  .sort((a, b) => new Date(a.trading_date) - new Date(b.trading_date));\n\nconst closes = rows.map(row => Number(row.close));\n\nfunction sma(values, period, endIndex) {\n  if (endIndex + 1 < period) return null;\n  const window = values.slice(endIndex - period + 1, endIndex + 1);\n  return window.reduce((sum, value) => sum + value, 0) / period;\n}\n\nfunction emaSeries(values, period) {\n  const result = Array(values.length).fill(null);\n  if (values.length < period) return result;\n\n  const multiplier = 2 / (period + 1);\n  let previous = values.slice(0, period).reduce((a, b) => a + b, 0) / period;\n  result[period - 1] = previous;\n\n  for (let i = period; i < values.length; i++) {\n    previous = (values[i] - previous) * multiplier + previous;\n    result[i] = previous;\n  }\n  return result;\n}\n\nfunction rsi(values, period = 14) {\n  const result = Array(values.length).fill(null);\n  if (values.length <= period) return result;\n\n  let gains = 0;\n  let losses = 0;\n\n  for (let i = 1; i <= period; i++) {\n    const change = values[i] - values[i - 1];\n    if (change > 0) gains += change;\n    else losses -= change;\n  }\n\n  let avgGain = gains / period;\n  let avgLoss = losses / period;\n  result[period] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);\n\n  for (let i = period + 1; i < values.length; i++) {\n    const change = values[i] - values[i - 1];\n    avgGain = (avgGain * (period - 1) + Math.max(change, 0)) / period;\n    avgLoss = (avgLoss * (period - 1) + Math.max(-change, 0)) / period;\n    result[i] = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);\n  }\n\n  return result;\n}\n\nconst ema12 = emaSeries(closes, 12);\nconst ema26 = emaSeries(closes, 26);\nconst macdLine = closes.map((_, i) =>\n  ema12[i] === null || ema26[i] === null ? null : ema12[i] - ema26[i]\n);\n\n// La señal EMA 9 empieza cuando hay 9 valores MACD disponibles.\nconst macdValues = macdLine.filter(value => value !== null);\nconst signalValues = emaSeries(macdValues, 9);\nlet signalIndex = 0;\n\nconst signalLine = macdLine.map(value => {\n  if (value === null) return null;\n  return signalValues[signalIndex++] ?? null;\n});\n\nconst rsiValues = rsi(closes, 14);\n\nreturn rows.map((row, i) => ({\n  json: {\n    symbol: row.symbol,\n    trading_date: row.trading_date,\n    sma_20: sma(closes, 20, i),\n    sma_50: sma(closes, 50, i),\n    macd: macdLine[i],\n    macd_signal: signalLine[i],\n    macd_histogram:\n      macdLine[i] === null || signalLine[i] === null\n        ? null\n        : macdLine[i] - signalLine[i],\n    rsi_14: rsiValues[i],\n  },\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        -16
+      ],
+      "id": "e1a0281d-8af7-4e69-972f-e5a247c5e199",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO technical_indicators (\n  symbol, trading_date, sma_20, sma_50,\n  macd, macd_signal, macd_histogram, rsi_14, updated_at\n)\nVALUES (\n  $1, $2::date, $3, $4, $5, $6, $7, $8, NOW()\n)\nON CONFLICT (symbol, trading_date)\nDO UPDATE SET\n  sma_20 = EXCLUDED.sma_20,\n  sma_50 = EXCLUDED.sma_50,\n  macd = EXCLUDED.macd,\n  macd_signal = EXCLUDED.macd_signal,\n  macd_histogram = EXCLUDED.macd_histogram,\n  rsi_14 = EXCLUDED.rsi_14,\n  updated_at = NOW();",
+        "options": {
+          "queryReplacement": "=={{ [  $json.symbol,  $json.trading_date,  $json.sma_20,  $json.sma_50,  $json.macd,  $json.macd_signal,  $json.macd_histogram,  $json.rsi_14] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        624,
+        -16
+      ],
+      "id": "4ed8873a-1a7c-4af2-a86c-ced1005403ce",
+      "name": "Execute a SQL query2"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -912,
+        0
+      ],
+      "id": "ed257a8b-38c7-439b-a000-3d559117fa38",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  { json: { symbol: \"AAPL\" } },\n  { json: { symbol: \"MSFT\" } },\n  { json: { symbol: \"ORCL\" } }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1200,
+        0
+      ],
+      "id": "142a61a6-40b3-48d6-87a3-1cfb7140b143",
+      "name": "Lista de Simbolos"
+    },
+    {
+      "parameters": {
+        "amount": 12
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        848,
+        -16
+      ],
+      "id": "35ab7eae-f21e-40e4-a64f-9db77839de11",
+      "name": "Wait",
+      "webhookId": "d96013a1-d54e-4ddf-b24d-486625d169a9"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Lista de Simbolos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query2": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lista de Simbolos": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}

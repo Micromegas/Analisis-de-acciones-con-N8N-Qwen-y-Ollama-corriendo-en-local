@@ -1,0 +1,24 @@
+# Local secrets and overrides
+.env
+.env.*
+!.env.example
+
+# n8n and database runtime data
+.n8n/
+postgres_data/
+ollama_data/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Older screenshots awaiting replacement
+capturas/pendientes/
