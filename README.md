@@ -23,11 +23,21 @@ Consulta la lista configurada (AAPL, MSFT y ORCL) de manera secuencial, normaliz
 - **Chat:** recibe símbolo y pregunta por `POST /webhook/stock-chat`, lee datos recientes de PostgreSQL, prepara contexto y consulta Ollama.
 - **Gráficos:** responde a `GET /webhook/stock-chart?symbol=AAPL` con precios e indicadores para la interfaz.
 
+## Cruces MACD y visualización
+
+N8N-Finanzas revisa el histórico disponible, registra cruces alcistas y bajistas del MACD en `technical_signals` y evita duplicados por símbolo, fecha y tipo. N8N-Web expone esos registros mediante `GET /webhook/stock-signals?symbol=AAPL`.
+
+Al abrir la página se cargan los gráficos de cierre, volumen y MACD, junto con las señales guardadas para el símbolo seleccionado.
+
 ## Capturas
 
-### Web: gráficos y chat
+### Web: gráficos de precio y MACD (parte superior)
 
-![Interfaz web](capturas/Chat-Web.png)
+![Parte superior de la interfaz](capturas/Chat-Web-1.png)
+
+### Web: señales y chat (parte inferior)
+
+![Parte inferior de la interfaz](capturas/Chat-Web-2.png)
 
 ### Flujo de actualización de precios e indicadores
 

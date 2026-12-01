@@ -31,3 +31,15 @@ CREATE TABLE IF NOT EXISTS technical_indicators (
 
 CREATE INDEX IF NOT EXISTS idx_stock_prices_symbol_date
     ON stock_prices (symbol, trading_date DESC);
+
+CREATE TABLE IF NOT EXISTS technical_signals (
+    id BIGSERIAL PRIMARY KEY,
+    symbol TEXT NOT NULL,
+    trading_date DATE NOT NULL,
+    signal_type TEXT NOT NULL
+        CHECK (signal_type IN ('MACD_ALCISTA', 'MACD_BAJISTA')),
+    macd NUMERIC(18, 6),
+    macd_signal NUMERIC(18, 6),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (symbol, trading_date, signal_type)
+);

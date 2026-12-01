@@ -8,7 +8,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js" defer></script>
-  <script src="/static/app.js?v=4" defer></script>
+  <script src="/static/app.js?v=6" defer></script>
 </head>
 <body>
   <header class="topbar">
@@ -36,6 +36,19 @@
         <div class="panel-heading"><div><p class="eyebrow">VOLUMEN</p><h2>Volumen operado</h2></div></div>
         <div class="chart-wrap"><canvas id="volume-chart" aria-label="Gráfico de volumen"></canvas></div>
       </article>
+      <article class="panel chart-panel macd-panel">
+        <div class="panel-heading"><div><p class="eyebrow">IMPULSO</p><h2>MACD (12, 26, 9)</h2></div><span class="tag">MACD / Señal / Histograma</span></div>
+        <div class="chart-wrap"><canvas id="macd-chart" aria-label="Gráfico MACD con línea de señal e histograma"></canvas></div>
+      </article>
+    </section>
+    <section class="panel signals-panel">
+      <div class="panel-heading">
+        <div><p class="eyebrow">ALERTAS T&Eacute;CNICAS</p><h2>Cruces del MACD</h2></div>
+        <span id="signals-count" class="tag">Se&ntilde;ales</span>
+      </div>
+      <div id="signals-list" class="signals-list" aria-live="polite">
+        <p class="empty-state">Consultando se&ntilde;ales guardadas...</p>
+      </div>
     </section>
     <section class="panel chat-panel">
       <div class="panel-heading"><div><p class="eyebrow">ASISTENTE</p><h2>Consultá el análisis</h2></div><span class="tag">n8n · qwen3.5:9b</span></div>

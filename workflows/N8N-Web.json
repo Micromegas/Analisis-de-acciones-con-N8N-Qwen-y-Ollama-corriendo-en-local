@@ -10,8 +10,8 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
-        -848,
-        -336
+        -1040,
+        -528
       ],
       "id": "b0076594-c16e-4bb6-97ca-1b4992ed59b6",
       "name": "Webhook",
@@ -28,8 +28,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        -624,
-        -336
+        -816,
+        -528
       ],
       "id": "10ebac37-07a6-47ff-95d4-d206ea88eede",
       "name": "Execute a SQL query"
@@ -41,8 +41,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -400,
-        -336
+        -592,
+        -528
       ],
       "id": "dba5680a-8fac-460b-8612-906e4d6e254c",
       "name": "Preparar contexto"
@@ -77,8 +77,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        -176,
-        -336
+        -368,
+        -528
       ],
       "id": "fc6d6d4a-728e-43d8-badb-c15679ba90d4",
       "name": "HTTP Request"
@@ -92,8 +92,8 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        48,
-        -336
+        -144,
+        -528
       ],
       "id": "40c77222-eeee-466b-adb3-83af8d58da14",
       "name": "Respond to Webhook"
@@ -107,8 +107,8 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.2,
       "position": [
-        -848,
-        -112
+        -1040,
+        -304
       ],
       "id": "5f65d757-8a3f-44fb-93f8-ceeab12ce352",
       "name": "Webhook1",
@@ -125,8 +125,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        -624,
-        -112
+        -816,
+        -304
       ],
       "id": "dcd49a36-0a3f-49d1-b3a4-e787aa9b3cf7",
       "name": "Execute a SQL query1"
@@ -140,11 +140,59 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.5,
       "position": [
-        -400,
-        -112
+        -592,
+        -304
       ],
       "id": "662ba438-6ba6-4182-92f1-81f90a6621a5",
       "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "path": "stock-signals",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -1040,
+        -80
+      ],
+      "id": "4de70108-285e-4df0-84b8-7ae4da506b2e",
+      "name": "Webhook señales",
+      "webhookId": "adc724cd-119b-41cc-8951-c9b786857f4d"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COALESCE(\n  json_agg(\n    json_build_object(\n      'symbol', symbol,\n      'trading_date', trading_date,\n      'signal_type', signal_type,\n      'macd', macd,\n      'macd_signal', macd_signal\n    )\n    ORDER BY trading_date DESC\n  ),\n  '[]'::json\n) AS data\nFROM (\n  SELECT symbol, trading_date, signal_type, macd, macd_signal\n  FROM technical_signals\n  WHERE symbol = $1\n  ORDER BY trading_date DESC\n  LIMIT 20\n) AS recent_signals;",
+        "options": {
+          "queryReplacement": "=={{ [$json.query.symbol || \"AAPL\"] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -816,
+        -80
+      ],
+      "id": "9131043b-ee45-4986-adc0-a730f5eb0099",
+      "name": "Execute a SQL query2"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -592,
+        -80
+      ],
+      "id": "18940f0c-c60d-4670-8ffc-d6a1f8c83702",
+      "name": "Respond to Webhook2"
     }
   ],
   "connections": {
@@ -208,6 +256,28 @@
         [
           {
             "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook señales": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query2": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook2",
             "type": "main",
             "index": 0
           }

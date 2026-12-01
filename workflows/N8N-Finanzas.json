@@ -5,8 +5,8 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -1424,
-        0
+        -1296,
+        -32
       ],
       "id": "49e7f8c3-328a-4c9d-b862-421ad48ba881",
       "name": "When clicking ‘Execute workflow’"
@@ -72,7 +72,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        -48,
+        -16,
         -16
       ],
       "id": "c544668f-eaee-454c-8da2-2701d1c92957",
@@ -89,7 +89,7 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        176,
+        208,
         -16
       ],
       "id": "c5a4771a-b851-4cbc-aaf5-946b60f74621",
@@ -103,7 +103,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        400,
+        464,
         -16
       ],
       "id": "e1a0281d-8af7-4e69-972f-e5a247c5e199",
@@ -120,8 +120,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.8,
       "position": [
-        624,
-        -16
+        688,
+        208
       ],
       "id": "4ed8873a-1a7c-4af2-a86c-ced1005403ce",
       "name": "Execute a SQL query2"
@@ -133,8 +133,8 @@
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        -912,
-        0
+        -784,
+        -32
       ],
       "id": "ed257a8b-38c7-439b-a000-3d559117fa38",
       "name": "Loop Over Items"
@@ -146,8 +146,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        -1200,
-        0
+        -1072,
+        -32
       ],
       "id": "142a61a6-40b3-48d6-87a3-1cfb7140b143",
       "name": "Lista de Simbolos"
@@ -159,12 +159,42 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        848,
-        -16
+        928,
+        208
       ],
       "id": "35ab7eae-f21e-40e4-a64f-9db77839de11",
       "name": "Wait",
       "webhookId": "d96013a1-d54e-4ddf-b24d-486625d169a9"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rows = $input.all()\n  .map(item => item.json)\n  .sort((a, b) => new Date(a.trading_date) - new Date(b.trading_date));\n\nconst signals = [];\n\nfor (let i = 1; i < rows.length; i++) {\n  const anterior = rows[i - 1];\n  const actual = rows[i];\n\n  if (\n    anterior.macd == null ||\n    anterior.macd_signal == null ||\n    actual.macd == null ||\n    actual.macd_signal == null\n  ) {\n    continue;\n  }\n\n  let signal_type = null;\n\n  if (anterior.macd <= anterior.macd_signal && actual.macd > actual.macd_signal) {\n    signal_type = \"MACD_ALCISTA\";\n  } else if (anterior.macd >= anterior.macd_signal && actual.macd < actual.macd_signal) {\n    signal_type = \"MACD_BAJISTA\";\n  }\n\n  if (signal_type) {\n    signals.push({\n      json: {\n        symbol: actual.symbol,\n        trading_date: actual.trading_date,\n        signal_type,\n        macd: actual.macd,\n        macd_signal: actual.macd_signal\n      }\n    });\n  }\n}\n\nreturn signals;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        656,
+        -256
+      ],
+      "id": "75c0bade-5a32-4489-b665-8947ee98d63a",
+      "name": "Detectar cruce MACD"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO technical_signals (\n  symbol, trading_date, signal_type, macd, macd_signal\n)\nVALUES ($1, $2::date, $3, $4, $5)\nON CONFLICT (symbol, trading_date, signal_type) DO NOTHING;",
+        "options": {
+          "queryReplacement": "=={{ [$json.symbol, $json.trading_date, $json.signal_type, $json.macd, $json.macd_signal] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        832,
+        0
+      ],
+      "id": "a4f95d01-7bfa-4d5d-ba45-a6c5e94a54bb",
+      "name": "Execute a SQL query3"
     }
   ],
   "connections": {
@@ -219,6 +249,11 @@
             "node": "Code in JavaScript1",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Detectar cruce MACD",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -226,6 +261,11 @@
     "Code in JavaScript1": {
       "main": [
         [
+          {
+            "node": "Detectar cruce MACD",
+            "type": "main",
+            "index": 0
+          },
           {
             "node": "Execute a SQL query2",
             "type": "main",
@@ -277,6 +317,22 @@
             "index": 0
           }
         ]
+      ]
+    },
+    "Detectar cruce MACD": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query3": {
+      "main": [
+        []
       ]
     }
   },

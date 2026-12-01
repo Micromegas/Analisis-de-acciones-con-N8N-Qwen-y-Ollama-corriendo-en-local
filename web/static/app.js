@@ -1,6 +1,7 @@
 let chatWebhookUrl = '';
 let priceChart;
 let volumeChart;
+let macdChart;
 
 async function boot() {
   try {
@@ -12,12 +13,7 @@ async function boot() {
   }
   document.getElementById('load-chart').addEventListener('click', loadChart);
   document.getElementById('chat-form').addEventListener('submit', sendQuestion);
-}
-
-async function loadChart() {
-  const symbol = document.getElementById('symbol').value.trim().toUpperCase();
-  document.getElementById('data-status').textContent = `Esperando conexión de datos para ${symbol}`;
-  // El endpoint de gráficos se conectará al flujo de consulta de n8n en la siguiente etapa.
+  loadChart();
 }
 
 async function loadChart() {
@@ -41,10 +37,74 @@ async function loadChart() {
     document.querySelector('#volume-chart').parentElement.querySelector('.empty')?.remove();
     if (volumeChart) volumeChart.destroy();
     volumeChart = new Chart(document.getElementById('volume-chart'), { type: 'bar', data: { labels, datasets: [{ label: 'Volumen', data: rows.map(row => Number(row.volume || 0)), backgroundColor: '#8ab9e8' }] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { maxTicksLimit: 8 } } } } });
+    if (macdChart) macdChart.destroy();
+    macdChart = new Chart(document.getElementById('macd-chart'), { type: 'bar', data: { labels, datasets: [
+      { type: 'bar', label: 'Histograma', data: rows.map(row => row.macd_histogram == null ? null : Number(row.macd_histogram)), backgroundColor: rows.map(row => Number(row.macd_histogram) >= 0 ? 'rgba(81, 213, 163, 0.55)' : 'rgba(239, 133, 133, 0.55)'), order: 3 },
+      { type: 'line', label: 'MACD', data: rows.map(row => row.macd == null ? null : Number(row.macd)), borderColor: '#78aaff', pointRadius: 0, borderWidth: 2, tension: 0.2, order: 1 },
+      { type: 'line', label: 'Señal', data: rows.map(row => row.macd_signal == null ? null : Number(row.macd_signal)), borderColor: '#ee9b35', pointRadius: 0, borderWidth: 2, tension: 0.2, order: 2 }
+    ] }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, scales: { x: { ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true } } } });
     status.textContent = `${rows.length} ruedas cargadas para ${symbol}`;
+    await loadSignals(symbol);
   } catch (error) {
     status.textContent = `No se pudieron cargar los gráficos: ${error.message}`;
     console.error(error);
+    await loadSignals(symbol);
+  }
+}
+
+async function loadSignals(symbol) {
+  const list = document.getElementById('signals-list');
+  const count = document.getElementById('signals-count');
+  list.replaceChildren();
+  const loading = document.createElement('p');
+  loading.className = 'empty-state';
+  loading.textContent = `Consultando señales de ${symbol}...`;
+  list.appendChild(loading);
+
+  try {
+    const response = await fetch(`/api/signals/${encodeURIComponent(symbol)}`);
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.detail || `HTTP ${response.status}`);
+    if (!Array.isArray(payload)) throw new Error('La respuesta de señales no es una lista');
+
+    count.textContent = `${payload.length} señales`;
+    list.replaceChildren();
+    if (payload.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'empty-state';
+      empty.textContent = `No hay cruces MACD guardados para ${symbol}.`;
+      list.appendChild(empty);
+      return;
+    }
+
+    for (const signal of payload) {
+      const bullish = signal.signal_type === 'MACD_ALCISTA';
+      const card = document.createElement('article');
+      card.className = `signal-card ${bullish ? 'bullish' : 'bearish'}`;
+
+      const heading = document.createElement('div');
+      heading.className = 'signal-card-heading';
+      const label = document.createElement('strong');
+      label.textContent = bullish ? 'Cruce alcista' : 'Cruce bajista';
+      const date = document.createElement('time');
+      const dateText = String(signal.trading_date).slice(0, 10);
+      date.dateTime = dateText;
+      date.textContent = new Intl.DateTimeFormat('es-AR', {
+        dateStyle: 'medium', timeZone: 'UTC'
+      }).format(new Date(`${dateText}T00:00:00Z`));
+      heading.append(label, date);
+
+      const values = document.createElement('p');
+      values.textContent = `MACD ${Number(signal.macd).toFixed(3)} · Señal ${Number(signal.macd_signal).toFixed(3)}`;
+      card.append(heading, values);
+      list.appendChild(card);
+    }
+  } catch (error) {
+    count.textContent = 'Sin conexión';
+    const message = document.createElement('p');
+    message.className = 'empty-state error';
+    message.textContent = `No se pudieron cargar las señales: ${error.message}`;
+    list.replaceChildren(message);
   }
 }
 
